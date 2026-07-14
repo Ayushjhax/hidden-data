@@ -1,0 +1,26 @@
+[tool.pytest.ini_options]
+addopts = "-q"
+pythonpath = [".", "market-pulse"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["venv", "market-pulse/venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.mypy]
+python_version = "3.13"
+ignore_missing_imports = true
+check_untyped_defs = true
+exclude = "(venv|market-pulse/venv|__pycache__)"
+
+[tool.coverage.run]
+branch = true
+omit = ["tests/*", "venv/*", "market-pulse/venv/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

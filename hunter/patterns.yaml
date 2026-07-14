@@ -1,0 +1,173 @@
+platforms:
+
+  cvent:
+    base_url: "https://api.cvent.com"
+    endpoints:
+      - path: "/api/Event/{event_id}/Session?filter=all&limit=500"
+        type: sessions
+      - path: "/api/Event/{event_id}/Session?filter=all&status=all&limit=500"
+        type: sessions_expanded
+      - path: "/api/Event/{event_id}/Speaker?filter=all&limit=500"
+        type: speakers
+      - path: "/api/Event/{event_id}/Exhibitor?filter=all&limit=500"
+        type: exhibitors
+    hidden_flags:
+      boolean:
+        - showOnAgenda
+        - isVisible
+        - showOnWebsite
+        - displayOnAgenda
+        - isPublished
+      string:
+        status: [draft, unpublished, hidden, restricted, private, inactive, pending]
+    auth_type: bearer
+
+  swoogo:
+    base_url: "https://app.swoogo.com"
+    endpoints:
+      - path: "/api/v1/events/{event_id}/sessions?per_page=500"
+        type: sessions
+      - path: "/api/v1/events/{event_id}/sessions?per_page=500&is_hidden=true"
+        type: sessions_hidden
+      - path: "/api/v1/events/{event_id}/speakers?per_page=500"
+        type: speakers
+    hidden_flags:
+      boolean:
+        - is_hidden
+        - show_on_agenda
+        - published
+      string:
+        status: [draft, unpublished, hidden, private, pending]
+    auth_type: api_key
+
+  whova:
+    base_url: "https://whova.com"
+    endpoints:
+      - path: "/xems/apis/event/{event_id}/agenda/?format=json"
+        type: sessions
+      - path: "/xems/apis/event/{event_id}/speakers/?format=json"
+        type: speakers
+    hidden_flags:
+      boolean:
+        - hidden
+        - is_visible
+        - show
+      string:
+        status: [draft, unpublished, hidden]
+    auth_type: session_cookie
+
+  eventsair:
+    base_url: "{event_domain}"
+    endpoints:
+      - path: "/api/event/sessions?include=all&format=json"
+        type: sessions
+      - path: "/api/event/presenters?include=all&format=json"
+        type: speakers
+      - path: "/api/event/abstracts?include=all&format=json"
+        type: abstracts
+    hidden_flags:
+      boolean:
+        - showOnWebsite
+        - published
+        - displayOnAgenda
+        - isActive
+        - isApproved
+      string:
+        status: [draft, unpublished, hidden, pending, rejected]
+    auth_type: bearer
+
+  sessionize:
+    base_url: "https://sessionize.com"
+    endpoints:
+      - path: "/api/v2/{event_id}/view/All"
+        type: all
+      - path: "/api/v2/{event_id}/view/Sessions"
+        type: sessions
+      - path: "/api/v2/{event_id}/view/Speakers"
+        type: speakers
+      - path: "/api/v2/{event_id}/view/GridSmart"
+        type: grid
+    hidden_flags:
+      boolean:
+        - isPublished
+        - isServiceSession
+      string:
+        status: [draft, unpublished, declined, waitlisted]
+    auth_type: none
+
+  sched:
+    base_url: "https://sched.com"
+    endpoints:
+      - path: "/{event_id}/list/descriptions?print-sign-in=1"
+        type: sessions
+      - path: "/{event_id}/list/descriptions?status=all"
+        type: sessions_all
+    hidden_flags:
+      boolean:
+        - active
+      string:
+        status: [draft, inactive, hidden]
+    auth_type: none
+
+  bizzabo:
+    base_url: "https://api.bizzabo.com"
+    endpoints:
+      - path: "/v1/events/{event_id}/sessions?size=500"
+        type: sessions
+      - path: "/v1/events/{event_id}/sessions?size=500&visibility=all"
+        type: sessions_all
+      - path: "/v1/events/{event_id}/speakers?size=500"
+        type: speakers
+    hidden_flags:
+      boolean:
+        - hidden
+        - published
+      string:
+        visibility: [private, draft, hidden]
+        status: [draft, unpublished]
+    auth_type: bearer
+
+  hopin:
+    base_url: "https://app.hopin.com"
+    endpoints:
+      - path: "/api/v1/events/{event_id}/sessions"
+        type: sessions
+      - path: "/api/v1/events/{event_id}/speakers"
+        type: speakers
+    hidden_flags:
+      boolean:
+        - is_hidden
+        - visible
+        - published
+      string:
+        status: [draft, unpublished, hidden]
+    auth_type: bearer
+
+  luma:
+    base_url: "https://api.lu.ma"
+    endpoints:
+      - path: "/event/get?event_id={event_id}"
+        type: event_detail
+      - path: "/event/get-schedule?event_id={event_id}"
+        type: sessions
+    hidden_flags:
+      boolean:
+        - is_hidden
+        - published
+      string:
+        visibility: [private, hidden, draft]
+    auth_type: api_key
+
+probe_variants:
+  - "filter=all"
+  - "include=all"
+  - "status=all"
+  - "showHidden=true"
+  - "includeHidden=true"
+  - "published=all"
+  - "visibility=all"
+  - "is_hidden=true"
+  - "limit=1000"
+  - "per_page=500"
+  - "size=500"
+  - "page_size=500"

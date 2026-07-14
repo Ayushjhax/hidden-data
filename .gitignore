@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+
+.coverage
+htmlcov/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+venv/
+market-pulse/venv/
+
+*.log
+results.json
