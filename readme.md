@@ -1,61 +1,31 @@
-# hidden data hunter
+# hidden-data-hunter
 
-Find unpublished / hidden sessions, speakers, and exhibitors that event-platform
-APIs leak — then cross-reference them against open prediction markets for
-potential alpha.
+Finds unpublished sessions, speakers, and exhibitors that event-platform APIs return, then matches them against open prediction markets.
 
-A lot of conference and event sites run on hosted platforms (Cvent, Swoogo,
-Whova, Sessionize, Bizzabo, …) whose front-end only renders the *published*
-agenda, but whose backing API happily returns everything if you ask the same
-endpoint the page asks — sometimes with a different query param
-(`?include=all`, `?status=all`, `?showHidden=true`). Those draft/unpublished
-records can contain titles, speakers, or topics that haven't been announced yet.
-If a prediction market exists on that topic, you may have it before the market
-does.
+Conference platforms (Cvent, Swoogo, Whova, Sessionize, etc.) render only published items in the frontend. The backing API returns everything if you send the same request with a different parameter (`include=all`, `status=all`, `showHidden=true`). This tool does that and flags records marked hidden, draft, unpublished, or restricted.
 
-Everything here hits **the same public APIs the site's own browser calls** — no
-auth bypass, no credential stuffing, no scraping behind a login. It only
-replays captured auth headers if you explicitly opt in with `--include-auth`.
+It only calls the same endpoints the site's own frontend calls. No login, no scraping behind auth. Auth headers are stripped from replayed requests unless `--include-auth` is passed.
 
-> ⚠️ This is a research / novelty tool. Leaked-but-unpublished data is often
-> wrong, outdated, or deliberately seeded. Prediction markets price in news
-> fast. **Not financial advice**, and check a target's terms of service before
-> you probe it.
+## Pipeline
 
----
+1. `fingerprint` — headless Chromium loads the page, intercepts every XHR/fetch, detects the platform and extracts the event id.
+2. `agent` — if the platform is unknown, scores intercepted URLs to find the data API and extract a generic event id.
+3. `probe` — replays the documented endpoints (`patterns.yaml`) for known platforms, and replays every intercepted API call plus "show everything" variants.
+4. `detect` — walks the JSON and flags items where boolean fields (`showOnAgenda`, `published`, `hidden`) or status strings (`draft`, `unpublished`, `restricted`, `pending`) indicate hidden.
+5. `markets` — fetches live Polymarket and Kalshi markets and matches each hidden item by token overlap on the title.
 
-## How it works
+## Platforms
 
-The hunt is a 5-stage pipeline:
-
-| stage | what happens |
-|---|---|
-| **1. fingerprint** | Launch a headless Chromium, load the event page, and intercept every XHR/fetch the page makes. Detect the underlying platform + extract the `event_id` from the script/URL signatures. |
-| **2. heuristic agent** | If the platform is unknown (or `--verbose`), score the intercepted URLs to guess which one is the data API and extract a generic `event_id`. |
-| **3. probe** | For known platforms, hit the documented API endpoints from `patterns.yaml`. For every intercepted API call, replay the original request **plus** a set of "show me everything" variants (`filter=all`, `include=all`, `showHidden=true`, larger pages, …). |
-| **4. detect hidden** | Walk the returned JSON and flag any item whose fields look hidden — booleans like `showOnAgenda: false`, `published: false`, `hidden: true`, or status strings like `draft`, `unpublished`, `restricted`, `pending`, … |
-| **5. market cross-ref** | Pull live Polymarket + Kalshi markets and tokenize-match each hidden item's title against them. Anything with overlap is tagged **ALPHA**; the rest are just **HIDDEN**. |
-
-### Supported platforms
-
-Known-platform probing is configured per-platform in [`hunter/patterns.yaml`](hunter/patterns.yaml):
-
-`cvent` · `swoogo` · `whova` · `eventsair` · `sessionize` · `sched` · `bizzabo` · `hopin` · `eventbrite` · `luma` · `hubilo`
-
-Unknown platforms still get stage 2 (heuristic agent) + stage 3 (intercepted-URL replay).
-
----
+Known-platform probing is configured in `hunter/patterns.yaml`: cvent, swoogo, whova, eventsair, sessionize, sched, bizzabo, hopin, eventbrite, luma, hubilo. Unknown platforms get stages 2 and 3.
 
 ## Install
 
 ```bash
 pip install -r requirements.txt
-python -m playwright install chromium        # required for the fingerprint stage
+python -m playwright install chromium
 ```
 
-Python 3.13. Runtime deps: `playwright`, `beautifulsoup4`, `requests`, `PyYAML`, `rich`.
-
-Dev / QA (`requirements-dev.txt`): `pytest`, `pytest-cov`, `ruff`, `mypy`, `bandit`, `pip-audit`.
+Python 3.13. Runtime: playwright, beautifulsoup4, requests, PyYAML, rich.
 
 ## Run
 
@@ -63,81 +33,53 @@ Dev / QA (`requirements-dev.txt`): `pytest`, `pytest-cov`, `ruff`, `mypy`, `band
 python main.py https://example-event.cvent.com/event/abc123
 python main.py https://event.swoogo.com/myconf --verbose
 python main.py https://lu.ma/abc123 -o out/run.json
-python main.py https://conf.example.com --include-auth   # opt-in: replay captured tokens
+python main.py https://conf.example.com --include-auth
 ```
 
-| flag | default | what it does |
-|---|---|---|
-| `url` (positional) | — | event / conference URL to probe |
-| `--verbose`, `-v` | off | force the heuristic agent even on known platforms |
-| `--output`, `-o` | — | write the full results list to a JSON file |
-| `--include-auth` | off | explicitly replay any captured auth/API-key headers when probing |
+| argument | description |
+|---|---|
+| `url` | event or conference URL to probe |
+| `--verbose`, `-v` | force the heuristic agent even on known platforms |
+| `--output`, `-o` | write results to a JSON file |
+| `--include-auth` | replay captured auth or API-key headers when probing |
 
-Results print to a `rich` console: each hidden item shows its title, id, the
-hidden fields that triggered the flag, the endpoint + variant that returned it,
-and up to 3 matching markets (source, overlap words, volume, url).
-
----
-
-## Repo structure
+## Layout
 
 ```
-hidden-data-hunter/
-├── main.py                 # CLI entry point + 5-stage pipeline
-├── hunter/
-│   ├── __init__.py
-│   ├── fingerprint.py      # Playwright fingerprint: platform + event_id + intercepts
-│   ├── agent.py            # heuristic agent for unknown platforms (URL scoring)
-│   ├── probes.py           # replay intercepted + known-platform endpoints w/ variants
-│   ├── detector.py         # flag hidden items via boolean/string field heuristics
-│   ├── markets.py          # Polymarket + Kalshi fetch + token-overlap matching
-│   ├── safety.py           # SSRF guard (is_safe_http_url) + header sanitization
-│   └── patterns.yaml       # per-platform endpoints, hidden flags, probe variants
-├── tests/                  # pytest suite (fingerprint, probes, detector, markets, safety, …)
-├── requirements.txt
-├── requirements-dev.txt
-└── pyproject.toml          # pytest / ruff / mypy / coverage config
+main.py                 CLI entry point, runs the 5-stage pipeline
+hunter/
+  fingerprint.py        Playwright fingerprint, platform detection, event id extraction
+  agent.py              heuristic agent for unknown platforms
+  probes.py             replay intercepted and known-platform endpoints with variants
+  detector.py           flag hidden items by boolean and string field heuristics
+  markets.py            Polymarket and Kalshi fetch, token-overlap matching
+  safety.py             SSRF filter and header sanitization
+  patterns.yaml         per-platform endpoints, hidden flags, probe variants
+tests/                  pytest suite
 ```
 
-`market-pulse/` is an earlier, unrelated experiment (a GDELT news-attention
-signal) left in-tree for reference; it's excluded from lint/type/test config
-and isn't part of the hunter pipeline.
+`market-pulse/` is an earlier unrelated experiment, left in-tree. It is excluded from the lint, type, and test config and is not part of this tool.
 
-## Safety guards
+## Safety
 
-`hunter/safety.py` is the blast-shield around all outbound requests:
+`hunter/safety.py` applies to every outbound request.
 
-- **SSRF filter** — `is_safe_http_url()` rejects non-http(s), localhost,
-  link-local, private, loopback, reserved, and unspecified IPs before any
-  server-side request. This applies to both fingerprint intercepts and probes.
-- **Header sanitization** — by default, auth/API-key/cookie/token headers are
-  stripped from replayed requests. They're only included if you pass
-  `--include-auth` (and even then, sensitive headers must be explicitly
-  captured during fingerprinting via `capture_auth_headers`).
-- **Boundaries** — caps on intercepted requests (200), captured responses (20),
-  response size (1MB), intercepted probes (50), and flatten depth/fields, so a
-  runaway response can't exhaust memory.
+- `is_safe_http_url` rejects non-http(s), localhost, link-local, private, loopback, reserved, and unspecified IPs before any request.
+- `sanitize_request_headers` strips auth, API-key, cookie, and token headers unless `--include-auth` is set.
+- Caps: 200 intercepted requests, 20 captured responses, 1MB response size, 50 intercepted probes, bounded flatten depth and field count.
 
 ## Data sources
 
-- **Event platform APIs** — whatever public endpoints the site's own front-end calls (observed via Playwright interception). No login, no scraping behind auth.
-- **Polymarket** — public CLOB markets endpoint.
-- **Kalshi** — public markets endpoint.
+- Event platform APIs observed via Playwright interception. No login.
+- Polymarket public CLOB markets endpoint.
+- Kalshi public markets endpoint.
 
 ## Tests
 
 ```bash
-pytest                  # full suite
-pytest --cov=hunter     # with coverage
-ruff check .            # lint
-mypy hunter main.py     # types
-bandit -r hunter        # security lint
+pytest
+pytest --cov=hunter
+ruff check .
+mypy hunter main.py
+bandit -r hunter
 ```
-
-## Extending
-
-- Add a new platform to `patterns.yaml` (base URL + endpoint paths + hidden flags) and it flows through probing automatically.
-- Improve market matching — swap token-overlap for embeddings against the market question, or weight by recency / volume.
-- Wire on-chain data (public RPC) for crypto-specific events.
-- Schedule it (cron / GitHub Action) and diff against the last run instead of a one-shot.
-- Alert on threshold (Slack / Telegram / webhook) when an ALPHA match appears.
